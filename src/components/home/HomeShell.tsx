@@ -51,8 +51,7 @@ interface HomeShellProps {
   onOpenFontsManager: () => void;
   onOpenDrawingsManager: () => void;
   onOpenStickersManager: () => void;
-  onAddPalette: (pal: SavedPaletteRecord) => void;
-  onDeletePalette: (id: string) => void;
+  onOpenPalettesManager: () => void;
   onChangeLanguage: (lang: Language) => void;
   onChangeTheme: (theme: ThemeMode) => void;
   defaultExportScale: 1 | 2 | 3;
@@ -260,8 +259,7 @@ export const HomeShell: React.FC<HomeShellProps> = (props) => {
               onOpenFontsManager={props.onOpenFontsManager}
               onOpenDrawingsManager={props.onOpenDrawingsManager}
               onOpenStickersManager={props.onOpenStickersManager}
-              onAddPalette={props.onAddPalette}
-              onDeletePalette={props.onDeletePalette}
+              onOpenPalettesManager={props.onOpenPalettesManager}
             />
           )}
           {activeTab === 'settings' && (

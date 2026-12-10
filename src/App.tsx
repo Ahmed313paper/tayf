@@ -10,6 +10,7 @@ import {
   ImageCropStudioModal,
 } from './components/ImageCropStudioModal';
 import { LaunchSplash } from './components/LaunchSplash';
+import { PalettesManagerPage } from './components/PalettesManagerPage';
 import { StickersManagerPage } from './components/StickersManagerPage';
 import { ExportModal } from './components/studio/ExportModal';
 import { StudioWorkspace } from './components/studio/StudioWorkspace';
@@ -93,6 +94,7 @@ export default function App() {
   const [fontsManagerOpen, setFontsManagerOpen] = useState(false);
   const [drawingsManagerOpen, setDrawingsManagerOpen] = useState(false);
   const [stickersManagerOpen, setStickersManagerOpen] = useState(false);
+  const [palettesManagerOpen, setPalettesManagerOpen] = useState(false);
   const [newDesignCapsuleOpen, setNewDesignCapsuleOpen] = useState(false);
   const [homeCropInput, setHomeCropInput] = useState<CropStudioInput | null>(null);
   const [deletedUndoStack, setDeletedUndoStack] = useState<TayfProject[] | null>(null);
@@ -102,6 +104,7 @@ export default function App() {
   useBackDismiss(fontsManagerOpen, () => setFontsManagerOpen(false), 96, 'fonts-manager');
   useBackDismiss(drawingsManagerOpen, () => setDrawingsManagerOpen(false), 96, 'drawings-manager');
   useBackDismiss(stickersManagerOpen, () => setStickersManagerOpen(false), 96, 'stickers-manager');
+  useBackDismiss(palettesManagerOpen, () => setPalettesManagerOpen(false), 96, 'palettes-manager');
   useBackDismiss(downloadCenterOpen, () => setDownloadCenterOpen(false), 95, 'download-center');
   useBackDismiss(!!exportModalProject, () => setExportModalProject(null), 90, 'home-export');
 
@@ -478,14 +481,7 @@ export default function App() {
           onOpenFontsManager={() => setFontsManagerOpen(true)}
           onOpenDrawingsManager={() => setDrawingsManagerOpen(true)}
           onOpenStickersManager={() => setStickersManagerOpen(true)}
-          onAddPalette={async (pal) => {
-            await savePalette(pal);
-            setPalettes((prev) => [pal, ...prev]);
-          }}
-          onDeletePalette={async (id) => {
-            await deletePalette(id);
-            setPalettes((prev) => prev.filter((p) => p.id !== id));
-          }}
+          onOpenPalettesManager={() => setPalettesManagerOpen(true)}
           onChangeLanguage={(language: Language) => updateAppSettings({ language })}
           onChangeTheme={(theme: ThemeMode) => updateAppSettings({ theme })}
           defaultExportScale={settings.defaultExportScale}
@@ -580,6 +576,21 @@ export default function App() {
           setCustomStickers((prev) => prev.filter((s) => s.id !== id));
         }}
         onInsertSticker={handleInsertLibraryAsset}
+      />
+
+      <PalettesManagerPage
+        open={palettesManagerOpen}
+        onClose={() => setPalettesManagerOpen(false)}
+        lang={settings.language}
+        palettes={palettes}
+        onAddPalette={async (pal) => {
+          await savePalette(pal);
+          setPalettes((prev) => [pal, ...prev]);
+        }}
+        onDeletePalette={async (id) => {
+          await deletePalette(id);
+          setPalettes((prev) => prev.filter((p) => p.id !== id));
+        }}
       />
 
       <NewDesignCapsuleModal
