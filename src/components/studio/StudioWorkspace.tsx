@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -45,6 +46,10 @@ import {
   StudioDockTab,
 } from '../../utils/studioDock';
 import {
+  computeAutoFitTextPatch,
+  measureTextLayerDimensions,
+} from '../../utils/textMetrics';
+import {
   CropStudioConfirmResult,
   CropStudioInput,
   ImageCropStudioModal,
@@ -52,7 +57,7 @@ import {
 import { ExportModal } from './ExportModal';
 import { LayersDrawer } from './LayersDrawer';
 import { ShortcutsModal } from './ShortcutsModal';
-import { StudioBottomDock } from './StudioBottomDock';
+import { StudioBottomDock, StudioBottomDockHandle } from './StudioBottomDock';
 
 interface StudioWorkspaceProps {
   project: TayfProject;
@@ -113,6 +118,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [openCanvasSizeSeq, setOpenCanvasSizeSeq] = useState(0);
   const clipboardLayerRef = useRef<Layer | null>(null);
   const studioMenuRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<StudioBottomDockHandle>(null);
   const [toolMode, setToolMode] = useState<StudioToolMode>('select');
   const [brushSize, setBrushSize] = useState(36);
   const [brushFeather, setBrushFeather] = useState(40);
@@ -205,10 +211,45 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
   const handleUpdateLayer = useCallback(
     (layerId: string, patch: Partial<Layer>, commit = true) => {
-      const nextLayers = project.layers.map((l) => (l.id === layerId ? { ...l, ...patch } : l));
+      const nextLayers = project.layers.map((l) => {
+        if (l.id !== layerId) return l;
+        let updated: Layer = { ...l, ...patch };
+        if (
+          updated.type === 'text' &&
+          updated.textStyle &&
+          (patch.text !== undefined || patch.textStyle !== undefined) &&
+          patch.width === undefined &&
+          patch.height === undefined
+        ) {
+          const fitted = computeAutoFitTextPatch(
+            l,
+            updated.text ?? '',
+            updated.textStyle,
+            project.width,
+          );
+          updated = { ...updated, ...fitted };
+        }
+        return updated;
+      });
       commitProjectChange({ ...project, layers: nextLayers }, commit);
     },
     [commitProjectChange, project],
+  );
+
+  const handleRequestEditText = useCallback(
+    (layerId: string) => {
+      const found = project.layers.find((l) => l.id === layerId);
+      if (!found || found.type !== 'text') return;
+      flushSync(() => {
+        setCleanPreview(false);
+        setSelectedLayerId(layerId);
+        setActiveDockTab('text');
+        setToolMode('select');
+        dockRef.current?.openTextEditorSync(found);
+      });
+      dockRef.current?.focusTextEditorSync();
+    },
+    [project.layers],
   );
 
   const handleSetToolMode = useCallback(
@@ -310,9 +351,19 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
   const addTextLayer = useCallback(() => {
     handleSetToolMode('select');
-    const w = Math.min(720, Math.round(project.width * 0.75));
-    const h = 160;
-    const box = computeCenteredLayerBox(project.width, project.height, focusSlideIndex, w, h);
+    const initialText = lang === 'ar' ? 'نص إبداعي من طَيف' : 'Tayf Creative Title';
+    const initialStyle = { ...DEFAULT_TEXT_STYLE };
+    const measured = measureTextLayerDimensions(initialText, initialStyle, {
+      maxAutoWidth: Math.max(240, Math.round(project.width * 0.84)),
+      minWidth: 120,
+    });
+    const box = computeCenteredLayerBox(
+      project.width,
+      project.height,
+      focusSlideIndex,
+      measured.width,
+      measured.height,
+    );
     const newLayer: Layer = {
       id: `lyr_${Date.now()}`,
       name: lang === 'ar' ? 'نص جديد' : 'New Text',
@@ -326,8 +377,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       visible: true,
       locked: false,
       blendMode: 'normal',
-      text: lang === 'ar' ? 'نص إبداعي من طَيف' : 'Tayf Creative Title',
-      textStyle: { ...DEFAULT_TEXT_STYLE },
+      text: initialText,
+      textStyle: initialStyle,
     };
     handleAddLayer(newLayer);
   }, [focusSlideIndex, handleAddLayer, handleSetToolMode, lang, project.height, project.width]);
@@ -832,6 +883,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           project={project}
           selectedLayerId={selectedLayerId}
           onSelectLayer={handleSelectLayerFromCanvasOrDrawer}
+          onRequestEditText={handleRequestEditText}
           onUpdateLayer={handleUpdateLayer}
           onAddLayer={handleAddLayer}
           onDuplicateLayer={handleDuplicateLayer}
@@ -894,6 +946,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {/* MIVRA Two-Tier Solar-Gold Contextual Bottom Dock */}
       {!cleanPreview && (
         <StudioBottomDock
+          ref={dockRef}
           lang={lang}
           project={project}
           selectedLayer={selectedLayer}

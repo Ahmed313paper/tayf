@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   ALargeSmall,
   AlignCenter,
@@ -307,7 +308,12 @@ interface StudioBottomDockProps {
   openCanvasSizeSeq?: number;
 }
 
-export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
+export interface StudioBottomDockHandle {
+  openTextEditorSync: (targetLayer?: Layer | null) => void;
+  focusTextEditorSync: () => void;
+}
+
+export const StudioBottomDock = forwardRef<StudioBottomDockHandle, StudioBottomDockProps>(({
   lang,
   project,
   selectedLayer,
@@ -352,7 +358,7 @@ export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
   onUpdateBackground,
   onUpdateCanvasSize,
   onUpdateGlobalAdjustments,
-}) => {
+}, ref) => {
   const [activeChip, setActiveChip] = useState<RibbonChipId | null>(null);
   const [tracingBusy, setTracingBusy] = useState(false);
   const [sizeUnit, setSizeUnit] = useState<'px' | 'cm'>(project.unit || 'px');
@@ -363,6 +369,13 @@ export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
   const svgInputRef = useRef<HTMLInputElement>(null);
   const texInputRef = useRef<HTMLInputElement>(null);
   const bgImgInputRef = useRef<HTMLInputElement>(null);
+  const editTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const preserveEditorForLayerRef = useRef<string | null>(null);
+  const prevSyncDepsRef = useRef({
+    activeTab,
+    selectedLayerId: selectedLayer?.id,
+    toolMode,
+  });
 
   const traySnapshotRef = useRef<{
     layerId?: string;
@@ -383,9 +396,68 @@ export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
 
   const isDrawingMode = toolMode === 'freehand' || toolMode === 'pen';
 
+  const focusEditorInputNow = () => {
+    const el = editTextareaRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const len = el.value.length;
+    try {
+      el.setSelectionRange(len, len);
+    } catch {
+      // ignore unsupported environments
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    openTextEditorSync: (targetLayer?: Layer | null) => {
+      const lyr = targetLayer ?? selectedLayer;
+      if (!lyr || lyr.type !== 'text') return;
+      preserveEditorForLayerRef.current = lyr.id;
+      traySnapshotRef.current = {
+        layerId: lyr.id,
+        layer: JSON.parse(JSON.stringify(lyr)),
+        background: JSON.parse(JSON.stringify(project.background)),
+        width: project.width,
+        height: project.height,
+        globalAdjustments: project.globalAdjustments
+          ? JSON.parse(JSON.stringify(project.globalAdjustments))
+          : undefined,
+        brushSize,
+        brushFeather,
+        magicTolerance,
+      };
+      setActiveChip('t-edit');
+    },
+    focusTextEditorSync: () => {
+      focusEditorInputNow();
+    },
+  }));
+
   // Close incompatible tray when switching tabs or changing selection (preserve continuous drawing)
   useEffect(() => {
+    const prev = prevSyncDepsRef.current;
+    prevSyncDepsRef.current = {
+      activeTab,
+      selectedLayerId: selectedLayer?.id,
+      toolMode,
+    };
+    if (
+      prev.activeTab === activeTab &&
+      prev.selectedLayerId === selectedLayer?.id &&
+      prev.toolMode === toolMode
+    ) {
+      return;
+    }
     if (toolMode === 'freehand' || toolMode === 'pen') return;
+    if (
+      preserveEditorForLayerRef.current &&
+      preserveEditorForLayerRef.current === selectedLayer?.id &&
+      activeTab === 'text'
+    ) {
+      preserveEditorForLayerRef.current = null;
+      return;
+    }
+    preserveEditorForLayerRef.current = null;
     setActiveChip(null);
     traySnapshotRef.current = null;
   }, [activeTab, selectedLayer?.id, toolMode]);
@@ -872,12 +944,14 @@ export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row gap-3">
                 <textarea
+                  ref={editTextareaRef}
+                  data-testid="text-editor-textarea"
                   dir="auto"
                   rows={2}
                   aria-label={t(lang, 'textContent')}
                   value={selectedLayer.text ?? ''}
                   onChange={(e) => onUpdateLayer(selectedLayer.id, { text: e.target.value }, true)}
-                  className="flex-1 rounded-xl border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0D0D12] px-3.5 py-2.5 text-sm font-bold text-zinc-900 dark:text-white focus:border-[#FFB800] focus:outline-none"
+                  className="tayf-text-editor-input flex-1 rounded-xl border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0D0D12] px-3.5 py-2.5 text-sm font-bold text-zinc-900 dark:text-white focus:border-[#FFB800] focus:outline-none"
                 />
                 <div className="flex sm:flex-col items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
@@ -2191,7 +2265,18 @@ export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
             <span className={labelCls}>{lang === 'ar' ? 'نص جديد' : 'New Text'}</span>
           </button>
           {dockDivider}
-          <button type="button" onClick={() => toggleChip('t-edit')} className={chipBtnClass(activeChip === 't-edit')}>
+          <button
+            type="button"
+            data-testid="text-edit-toolbar-btn"
+            onClick={() => {
+              const willOpen = activeChip !== 't-edit';
+              flushSync(() => toggleChip('t-edit'));
+              if (willOpen) {
+                focusEditorInputNow();
+              }
+            }}
+            className={chipBtnClass(activeChip === 't-edit')}
+          >
             <Type className={chipIconClass(activeChip === 't-edit')} strokeWidth={1.8} />
             <span className={labelCls}>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
           </button>
@@ -2598,4 +2683,6 @@ export const StudioBottomDock: React.FC<StudioBottomDockProps> = ({
       </nav>
     </section>
   );
-};
+});
+
+StudioBottomDock.displayName = 'StudioBottomDock';

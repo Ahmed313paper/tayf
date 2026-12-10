@@ -208,17 +208,30 @@ export function computeScreenFloatingBarPosition(
   fullCanvasH: number,
   viewportW: number,
   viewportH: number,
-  options: { barWidth?: number; barHeight?: number; gap?: number; margin?: number } = {},
-): { centerX: number; top: number } {
+  options: {
+    barWidth?: number;
+    barHeight?: number;
+    gap?: number;
+    margin?: number;
+    padX?: number;
+    padY?: number;
+    handleRadius?: number;
+    bottomHandleClearance?: number;
+  } = {},
+): { centerX: number; top: number; placement: 'above' | 'below' } {
   const barWidth = options.barWidth ?? 172;
   const barHeight = options.barHeight ?? 42;
   const gap = options.gap ?? 12;
   const margin = options.margin ?? 10;
+  const padX = options.padX ?? 0;
+  const padY = options.padY ?? 0;
+  const handleRadius = options.handleRadius ?? 0;
+  const bottomHandleClearance = options.bottomHandleClearance ?? 34;
 
   const lx = layer.x + layer.width / 2;
   const ly = layer.y + layer.height / 2;
-  const hw = layer.width / 2;
-  const hh = layer.height / 2;
+  const hw = layer.width / 2 + padX;
+  const hh = layer.height / 2 + padY;
   const lRad = (layer.rotation * Math.PI) / 180;
   const lCos = Math.cos(lRad);
   const lSin = Math.sin(lRad);
@@ -237,6 +250,7 @@ export function computeScreenFloatingBarPosition(
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
+  let maxY = -Infinity;
 
   for (const [cx, cy] of localCorners) {
     const px = lx + cx * lCos - cy * lSin;
@@ -250,6 +264,7 @@ export function computeScreenFloatingBarPosition(
     if (sx < minX) minX = sx;
     if (sx > maxX) maxX = sx;
     if (sy < minY) minY = sy;
+    if (sy > maxY) maxY = sy;
   }
 
   const rawCenterX = (minX + maxX) / 2;
@@ -257,11 +272,18 @@ export function computeScreenFloatingBarPosition(
   const maxCenter = Math.max(minCenter, viewportW - barWidth / 2 - margin);
   const centerX = Math.round(Math.max(minCenter, Math.min(maxCenter, rawCenterX)));
 
-  const rawTop = minY - gap - barHeight;
+  const aboveTop = minY - handleRadius - gap - barHeight;
   const maxTop = Math.max(margin, viewportH - barHeight - margin);
-  const top = Math.round(Math.max(margin, Math.min(maxTop, rawTop)));
 
-  return { centerX, top };
+  if (aboveTop < margin && maxY > 0) {
+    const belowTop = maxY + bottomHandleClearance + gap;
+    if (belowTop <= maxTop) {
+      return { centerX, top: Math.round(belowTop), placement: 'below' };
+    }
+  }
+
+  const top = Math.round(Math.max(margin, Math.min(maxTop, aboveTop)));
+  return { centerX, top, placement: 'above' };
 }
 
 export interface RotationSnapResult {

@@ -86,7 +86,7 @@ test('computeScreenFloatingBarPosition positions bar 12px above layer and clamps
   assert.equal(pos.centerX, 500);
   assert.equal(pos.top, 276);
 
-  // Near top edge should clamp safely to margin (10)
+  // Near top edge (off top of viewport) clamps safely to margin (10)
   const clampedTop = computeScreenFloatingBarPosition(
     { x: 0, y: 0, width: 200, height: 200, rotation: 0 },
     { x: 0, y: 0, scale: 1, rotation: 0 },
@@ -97,6 +97,34 @@ test('computeScreenFloatingBarPosition positions bar 12px above layer and clamps
   );
   assert.equal(clampedTop.top, 10);
   assert.ok(clampedTop.centerX >= 96);
+
+  // Near top edge inside viewport flips cleanly below the bottom handles
+  const flipped = computeScreenFloatingBarPosition(
+    { x: 400, y: 20, width: 280, height: 100, rotation: 0 },
+    { x: 0, y: 0, scale: 1, rotation: 0 },
+    1080,
+    1080,
+    1080,
+    900,
+    { gap: 20, handleRadius: 6, padX: 16, padY: 12, bottomHandleClearance: 34 },
+  );
+  // Layer top in viewport: 450 + (20 - 540) = -70, bottom: 450 + (120 - 540) = 30, padded bottom = 42
+  assert.equal(flipped.placement, 'below');
+  assert.ok(flipped.top >= 42 + 34 + 20);
+
+  // Normal placement with >=18px gap above top handles + text padY
+  const paddedAbove = computeScreenFloatingBarPosition(
+    { x: 400, y: 400, width: 280, height: 120, rotation: 0 },
+    { x: 0, y: 0, scale: 0.5, rotation: 0 },
+    1080,
+    1080,
+    1000,
+    800,
+    { gap: 20, handleRadius: 6, padX: 32, padY: 24 },
+  );
+  // Padded top on screen = 400 + (400 - 24 - 540)*0.5 = 318 -> bar bottom = 318 - 6 - 20 = 292
+  assert.equal(paddedAbove.placement, 'above');
+  assert.equal(paddedAbove.top + 42, 292);
 });
 
 test('computeNormalizedSnapRotation normalizes 0..360 and magnetically snaps ±3.5° to cardinals', () => {

@@ -19,6 +19,12 @@ import {
 } from '../utils/geometry';
 import { t } from '../utils/i18n';
 import { buildFreehandVectorStroke, buildGlobalArtboardCssFilter } from '../utils/studioDock';
+import {
+  computeTextSelectionPadding,
+  DoubleTapCandidate,
+  evaluateTextLayerDoubleTap,
+  measureTextLayerDimensions,
+} from '../utils/textMetrics';
 import { applyMagicColorEraserToMask } from './imageEffects';
 import {
   generateParametricPath,
@@ -48,6 +54,7 @@ interface CanvasViewportProps {
   project: TayfProject;
   selectedLayerId: string | null;
   onSelectLayer: (id: string | null) => void;
+  onRequestEditText?: (layerId: string) => void;
   onUpdateLayer: (layerId: string, patch: Partial<Layer>, commitHistory?: boolean) => void;
   onAddLayer: (layer: Layer) => void;
   onDuplicateLayer: (layerId: string) => void;
@@ -85,6 +92,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   project,
   selectedLayerId,
   onSelectLayer,
+  onRequestEditText,
   onUpdateLayer,
   onAddLayer,
   onDuplicateLayer,
@@ -137,6 +145,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const lastSnappedAngleRef = useRef<number | null>(null);
   const hasUserManipulatedViewRef = useRef(false);
   const fitCanvasToViewportRef = useRef<(slideIdx?: number) => void>(() => {});
+  const lastTapTimeRef = useRef<number>(0);
+  const lastTapLayerIdRef = useRef<string | null>(null);
+  const activeTapCandidateRef = useRef<(DoubleTapCandidate & { pointerId: number }) | null>(null);
 
   // Active pointer gestures for pinch-zoom/pan/rotate + multi-finger tap detection
   const pointersRef = useRef<Map<number, { x: number; y: number; type: string }>>(new Map());
@@ -662,6 +673,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     }
 
     // Clicked empty canvas area -> deselect and pan (pan disabled when canvas locked)
+    lastTapTimeRef.current = 0;
+    lastTapLayerIdRef.current = null;
+    activeTapCandidateRef.current = null;
     onSelectLayer(null);
     if (isCanvasLocked) return;
     gestureRef.current = {
@@ -690,12 +704,29 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       return; // let viewport drawing / pan / eyedropper handle directly even over existing layers
     }
     e.stopPropagation();
+    if (layer.type === 'text') {
+      // Prevent delayed touch-compatibility mousedown events from stealing textarea focus on double-tap
+      e.preventDefault();
+    }
     if (e.pointerType === 'pen') {
       onAutoEngagePalmRejection?.();
     }
     if (shouldRejectSinglePalmOrTouch(e, false)) {
       return;
     }
+
+    const wasSelectedOnDown = selectedLayerId === layer.id;
+    activeTapCandidateRef.current = {
+      pointerId: e.pointerId,
+      layerId: layer.id,
+      layerType: layer.type,
+      locked: layer.locked,
+      wasSelectedOnDown,
+      downX: e.clientX,
+      downY: e.clientY,
+      downTime: performance.now(),
+    };
+
     onSelectLayer(layer.id);
     if (layer.locked) return;
 
@@ -787,6 +818,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     }
 
     if (g.type === 'drag-layer' && g.startLayer) {
+      if (Math.hypot(e.clientX - g.startPointerX, e.clientY - g.startPointerY) < 4) {
+        return;
+      }
       const dx = (e.clientX - g.startPointerX) / view.scale;
       const dy = (e.clientY - g.startPointerY) / view.scale;
       let nextX = Math.round(g.startLayer.x + dx);
@@ -822,18 +856,21 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       let nw = sl.width;
       let nh = sl.height;
 
+      const minW = sl.type === 'text' ? 72 : 24;
+      const minH = sl.type === 'text' ? 40 : 24;
+
       if (g.resizeHandle.includes('e')) {
-        nw = Math.max(24, sl.width + dx);
+        nw = Math.max(minW, sl.width + dx);
         if (activeGridSnapStep > 0) {
           const snappedRight = snapScalarToGrid(sl.x + nw, activeGridSnapStep, 10);
-          if (snappedRight !== null && snappedRight - sl.x >= 24) nw = snappedRight - sl.x;
+          if (snappedRight !== null && snappedRight - sl.x >= minW) nw = snappedRight - sl.x;
         }
       }
       if (g.resizeHandle.includes('s')) {
-        nh = Math.max(24, sl.height + dy);
+        nh = Math.max(minH, sl.height + dy);
         if (activeGridSnapStep > 0) {
           const snappedBottom = snapScalarToGrid(sl.y + nh, activeGridSnapStep, 10);
-          if (snappedBottom !== null && snappedBottom - sl.y >= 24) nh = snappedBottom - sl.y;
+          if (snappedBottom !== null && snappedBottom - sl.y >= minH) nh = snappedBottom - sl.y;
         }
       }
       if (g.resizeHandle.includes('w')) {
@@ -842,9 +879,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           const snappedLeft = snapScalarToGrid(nextLeft, activeGridSnapStep, 10);
           if (snappedLeft !== null) nextLeft = snappedLeft;
         }
-        const maxLeft = sl.x + sl.width - 24;
+        const maxLeft = sl.x + sl.width - minW;
         nx = Math.min(maxLeft, nextLeft);
-        nw = Math.max(24, sl.x + sl.width - nx);
+        nw = Math.max(minW, sl.x + sl.width - nx);
       }
       if (g.resizeHandle.includes('n')) {
         let nextTop = sl.y + dy;
@@ -852,16 +889,36 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           const snappedTop = snapScalarToGrid(nextTop, activeGridSnapStep, 10);
           if (snappedTop !== null) nextTop = snappedTop;
         }
-        const maxTop = sl.y + sl.height - 24;
+        const maxTop = sl.y + sl.height - minH;
         ny = Math.min(maxTop, nextTop);
-        nh = Math.max(24, sl.y + sl.height - ny);
+        nh = Math.max(minH, sl.y + sl.height - ny);
       }
 
-      const finalW = Math.round(nw);
-      const finalH = Math.round(nh);
+      let finalW = Math.round(nw);
+      let finalH = Math.round(nh);
+      let finalX = Math.round(nx);
+      let finalY = Math.round(ny);
+
+      if (sl.type === 'text' && sl.textStyle) {
+        const measured = measureTextLayerDimensions(sl.text ?? '', sl.textStyle, {
+          fixedWidth: Math.max(minW, finalW),
+          minWidth: minW,
+        });
+        finalW = measured.width;
+        if (g.resizeHandle === 'e' || g.resizeHandle === 'w') {
+          finalH = measured.height;
+          finalY = Math.round(sl.y + (sl.height - finalH) / 2);
+        } else {
+          finalH = Math.max(finalH, measured.height);
+          if (g.resizeHandle.includes('n')) {
+            finalY = Math.min(sl.y + sl.height - finalH, finalY);
+          }
+        }
+      }
+
       const resizePatch: Partial<Layer> = {
-        x: Math.round(nx),
-        y: Math.round(ny),
+        x: finalX,
+        y: finalY,
         width: finalW,
         height: finalH,
       };
@@ -900,8 +957,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
       onUpdateLayer(sl.id, { rotation: snapped.angle }, false);
 
+      const padY = sl.type === 'text' ? computeTextSelectionPadding(view.scale).y : 0;
       const rad = (snapped.angle * Math.PI) / 180;
-      const handleLocalY = sl.height / 2 + 28 / view.scale;
+      const handleLocalY = sl.height / 2 + padY + 26 / view.scale;
       const outX = -Math.sin(rad);
       const outY = Math.cos(rad);
       const handleCanvasX = cx + handleLocalY * outX;
@@ -965,6 +1023,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     pointersRef.current.delete(e.pointerId);
+    const wasTransforming = isTransformingHandleRef.current;
     isTransformingHandleRef.current = false;
     setPenPressurePct(null);
 
@@ -981,6 +1040,32 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     }
 
     const g = gestureRef.current;
+    const tapCand = activeTapCandidateRef.current;
+    if (tapCand && tapCand.pointerId === e.pointerId) {
+      activeTapCandidateRef.current = null;
+      if (!wasTransforming && g.type !== 'pinch') {
+        const tapResult = evaluateTextLayerDoubleTap(
+          {
+            lastTapTime: lastTapTimeRef.current,
+            lastTapLayerId: lastTapLayerIdRef.current,
+          },
+          tapCand,
+          e.clientX,
+          e.clientY,
+          performance.now(),
+        );
+        lastTapTimeRef.current = tapResult.nextState.lastTapTime;
+        lastTapLayerIdRef.current = tapResult.nextState.lastTapLayerId;
+
+        if (tapResult.shouldOpenEdit) {
+          gestureRef.current.type = null;
+          setSnapGuides([]);
+          onRequestEditText?.(tapCand.layerId);
+          return;
+        }
+      }
+    }
+
     if (g.type === 'draw-freehand') {
       const built = buildFreehandVectorStroke(freehandPoints, drawSmoothing);
       setFreehandPoints([]);
@@ -1022,8 +1107,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       }
       return;
     }
+
+    const dragMovedEnough =
+      g.type !== 'drag-layer' ||
+      Math.hypot(e.clientX - g.startPointerX, e.clientY - g.startPointerY) >= 4;
+
     if (
       g.type &&
+      dragMovedEnough &&
       ['drag-layer', 'resize-layer', 'rotate-layer', 'drag-node', 'paint-mask'].includes(g.type) &&
       g.startLayer
     ) {
@@ -1173,6 +1264,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       return (
         <div
           key={layer.id}
+          data-testid={`canvas-text-layer-${layer.id}`}
+          data-layer-id={layer.id}
+          data-layer-type="text"
           style={{
             ...commonStyle,
             backgroundColor: st.pillBgEnabled ? st.pillBgColor : 'transparent',
@@ -1324,6 +1418,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const minorGridColor = darkBgGrid ? 'rgba(255, 255, 255, 0.09)' : 'rgba(9, 9, 11, 0.08)';
   const majorGridColor = darkBgGrid ? 'rgba(255, 184, 0, 0.34)' : 'rgba(180, 110, 0, 0.34)';
 
+  const selectionPad = useMemo(
+    () =>
+      selectedLayer?.type === 'text'
+        ? computeTextSelectionPadding(view.scale)
+        : { x: 0, y: 0, screenPadX: 0, screenPadY: 0 },
+    [selectedLayer?.type, view.scale],
+  );
+
   const floatingBarPos = useMemo(() => {
     if (!selectedLayer || !selectedLayer.visible) return null;
     return computeScreenFloatingBarPosition(
@@ -1333,8 +1435,24 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       fullCanvasH,
       viewportSize.width,
       viewportSize.height,
+      {
+        padX: selectionPad.x,
+        padY: selectionPad.y,
+        gap: 20,
+        handleRadius: 5,
+        bottomHandleClearance: 34,
+      },
     );
-  }, [fullCanvasH, fullCanvasW, selectedLayer, view, viewportSize.height, viewportSize.width]);
+  }, [
+    fullCanvasH,
+    fullCanvasW,
+    selectedLayer,
+    selectionPad.x,
+    selectionPad.y,
+    view,
+    viewportSize.height,
+    viewportSize.width,
+  ]);
 
   return (
     <div
@@ -1499,12 +1617,13 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         {/* Selected Layer Transform Box + Bezier Node Handles (suppressed during freehand/pen drawing) */}
         {selectedLayer && selectedLayer.visible && toolMode !== 'freehand' && toolMode !== 'pen' && (
           <div
+            data-testid="selected-layer-transform-box"
             style={{
               position: 'absolute',
-              left: `${selectedLayer.x}px`,
-              top: `${selectedLayer.y}px`,
-              width: `${selectedLayer.width}px`,
-              height: `${selectedLayer.height}px`,
+              left: `${selectedLayer.x - selectionPad.x}px`,
+              top: `${selectedLayer.y - selectionPad.y}px`,
+              width: `${selectedLayer.width + selectionPad.x * 2}px`,
+              height: `${selectedLayer.height + selectionPad.y * 2}px`,
               transform: `rotate(${selectedLayer.rotation}deg)`,
             }}
             className="pointer-events-none z-30"
@@ -1532,22 +1651,22 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               <>
                 <div
                   data-testid="selected-layer-outline"
-                  style={{ borderWidth: `${Math.max(1.5, 2 / view.scale)}px` }}
-                  className="absolute inset-0 border-[#FFB800] border-solid"
+                  style={{ borderWidth: `${Math.max(1.25, 1.75 / view.scale)}px` }}
+                  className="absolute inset-0 border-[#FFB800] border-solid rounded-[2px]"
                 />
 
                 {!selectedLayer.locked && toolMode === 'select' && (
                   <>
                     {(
                       [
-                        { id: 'nw', left: '0%', top: '0%', cursor: 'cursor-nwse-resize' },
-                        { id: 'n', left: '50%', top: '0%', cursor: 'cursor-ns-resize' },
-                        { id: 'ne', left: '100%', top: '0%', cursor: 'cursor-nesw-resize' },
-                        { id: 'e', left: '100%', top: '50%', cursor: 'cursor-ew-resize' },
-                        { id: 'se', left: '100%', top: '100%', cursor: 'cursor-nwse-resize' },
-                        { id: 's', left: '50%', top: '100%', cursor: 'cursor-ns-resize' },
-                        { id: 'sw', left: '0%', top: '100%', cursor: 'cursor-nesw-resize' },
-                        { id: 'w', left: '0%', top: '50%', cursor: 'cursor-ew-resize' },
+                        { id: 'nw', left: '0%', top: '0%', cursor: 'cursor-nwse-resize', kind: 'corner' },
+                        { id: 'n', left: '50%', top: '0%', cursor: 'cursor-ns-resize', kind: 'h' },
+                        { id: 'ne', left: '100%', top: '0%', cursor: 'cursor-nesw-resize', kind: 'corner' },
+                        { id: 'e', left: '100%', top: '50%', cursor: 'cursor-ew-resize', kind: 'v' },
+                        { id: 'se', left: '100%', top: '100%', cursor: 'cursor-nwse-resize', kind: 'corner' },
+                        { id: 's', left: '50%', top: '100%', cursor: 'cursor-ns-resize', kind: 'h' },
+                        { id: 'sw', left: '0%', top: '100%', cursor: 'cursor-nesw-resize', kind: 'corner' },
+                        { id: 'w', left: '0%', top: '50%', cursor: 'cursor-ew-resize', kind: 'v' },
                       ] as const
                     ).map((handle) => (
                       <div
@@ -1556,8 +1675,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                         style={{
                           left: handle.left,
                           top: handle.top,
-                          width: '38px',
-                          height: '38px',
+                          width: '32px',
+                          height: '32px',
                           touchAction: 'none',
                           transform: 'translate(-50%, -50%) scale(calc(1 / var(--canvas-zoom, 1)))',
                           transformOrigin: 'center center',
@@ -1566,6 +1685,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                           e.stopPropagation();
                           e.preventDefault();
                           isTransformingHandleRef.current = true;
+                          lastTapTimeRef.current = 0;
+                          lastTapLayerIdRef.current = null;
+                          activeTapCandidateRef.current = null;
                           try {
                             e.currentTarget.setPointerCapture(e.pointerId);
                           } catch {
@@ -1592,18 +1714,26 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                         }}
                         className={`absolute pointer-events-auto flex items-center justify-center ${handle.cursor}`}
                       >
-                        <span className="w-3.5 h-3.5 rounded-full bg-white border-2 border-[#FFB800] shadow-md pointer-events-none" />
+                        <span
+                          className={
+                            handle.kind === 'corner'
+                              ? 'w-2.5 h-2.5 rounded-full bg-white border-[1.5px] border-[#FFB800] shadow-sm pointer-events-none'
+                              : handle.kind === 'h'
+                                ? 'w-4 h-1.5 rounded-full bg-white border-[1.5px] border-[#FFB800] shadow-sm pointer-events-none'
+                                : 'w-1.5 h-4 rounded-full bg-white border-[1.5px] border-[#FFB800] shadow-sm pointer-events-none'
+                          }
+                        />
                       </div>
                     ))}
 
-                    {/* Bottom Rotate Knob (38x38 touch target + zoom compensation) */}
+                    {/* Bottom Rotate Knob (32x32 touch target + zoom compensation) */}
                     <div
                       data-testid="rotate-handle"
                       style={{
                         left: '50%',
-                        top: `calc(100% + ${28 / view.scale}px)`,
-                        width: '38px',
-                        height: '38px',
+                        top: `calc(100% + ${26 / view.scale}px)`,
+                        width: '32px',
+                        height: '32px',
                         touchAction: 'none',
                         transform: 'translate(-50%, -50%) scale(calc(1 / var(--canvas-zoom, 1)))',
                         transformOrigin: 'center center',
@@ -1612,12 +1742,15 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                         e.stopPropagation();
                         e.preventDefault();
                         isTransformingHandleRef.current = true;
+                        lastTapTimeRef.current = 0;
+                        lastTapLayerIdRef.current = null;
+                        activeTapCandidateRef.current = null;
                         lastSnappedAngleRef.current = null;
                         const initSnapped = computeNormalizedSnapRotation(selectedLayer.rotation, 3.5);
                         const cx = selectedLayer.x + selectedLayer.width / 2;
                         const cy = selectedLayer.y + selectedLayer.height / 2;
                         const rad = (initSnapped.angle * Math.PI) / 180;
-                        const handleLocalY = selectedLayer.height / 2 + 28 / view.scale;
+                        const handleLocalY = selectedLayer.height / 2 + selectionPad.y + 26 / view.scale;
                         const outX = -Math.sin(rad);
                         const outY = Math.cos(rad);
                         const screenPt = canvasCoordsToScreen(
@@ -1657,7 +1790,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                       }}
                       className="absolute pointer-events-auto flex items-center justify-center cursor-grab"
                     >
-                      <span className="w-4 h-4 rounded-full bg-[#FFB800] border-2 border-[#09090B] shadow-md pointer-events-none" />
+                      <span className="w-3.5 h-3.5 rounded-full bg-[#FFB800] border-[1.5px] border-[#09090B] shadow-md pointer-events-none" />
                     </div>
                   </>
                 )}
