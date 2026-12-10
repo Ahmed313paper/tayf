@@ -18,6 +18,7 @@ import {
   ThemeMode,
 } from '../../types/tayf';
 import { t } from '../../utils/i18n';
+import { TAYF_BUILD } from '../../utils/platform';
 
 type AccordionKey = 'appearance' | 'canvas' | 'backup' | 'about';
 
@@ -512,8 +513,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <div className="px-4 pb-4 pt-2 border-t border-zinc-100 dark:border-white/[0.06] space-y-3">
                 <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
                   {lang === 'ar'
-                    ? 'الإصدار الأول المستقر V1.0 يجمع محرك الطبقات، الفيكتور الهجين، أدوات التشكيل والخطوط العربية، وتعديل الصور الاحترافي مع حفظ كامل بدون إنترنت.'
-                    : 'V1.0 combines multi-layer compositing, hybrid vector editing, Arabic typography studio, and non-destructive photo retouching 100% offline.'}
+                    ? `الإصدار ${TAYF_BUILD} يقدّم تحسين بوكس النص والضغط المزدوج للتعديل، تحويل لوحات الألوان إلى نافذة مستقلة، ومنع تحديد نصوص الواجهة، مع محرك الطبقات والفيكتور والخطوط العربية محلياً بدون إنترنت.`
+                    : `${TAYF_BUILD} delivers auto-fit text bounding boxes with double-tap editing, an independent saved color palettes modal, and a strict non-selectable UI shell alongside 100% offline layers, vectors, and Arabic typography.`}
                 </p>
                 <button
                   type="button"
@@ -546,7 +547,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <div className="min-w-0 flex-1 text-start">
             <h4 className="flex items-center gap-2 text-lg font-bold leading-tight">
               <span className="text-zinc-900 dark:text-white">Tayf</span>
-              <span className="text-[#E59400] dark:text-[#FFB800] font-bold">V1.0</span>
+              <span className="text-[#E59400] dark:text-[#FFB800] font-bold">{TAYF_BUILD}</span>
             </h4>
             <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {lang === 'ar'

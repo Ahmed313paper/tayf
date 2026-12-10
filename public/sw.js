@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tayf-studio-v1-cache';
+const CACHE_NAME = 'tayf-v1.2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

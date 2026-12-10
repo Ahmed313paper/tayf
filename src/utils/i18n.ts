@@ -1,10 +1,11 @@
 import { Language } from '../types/tayf';
+import { TAYF_BUILD } from './platform';
 
 export const TRANSLATIONS = {
   ar: {
     appName: 'طَيف',
     appFull: 'طَيف - Tayf',
-    versionLine: 'الإصدار V1.0 • منظومة MIVRA',
+    versionLine: `الإصدار ${TAYF_BUILD} • منظومة MIVRA`,
     pullToSync: 'اسحب للمزامنة المحلية',
     syncing: 'جارٍ تحديث المشاريع...',
     synced: 'تم التحديث محلياً',
@@ -137,7 +138,7 @@ export const TRANSLATIONS = {
   en: {
     appName: 'Tayf',
     appFull: 'طَيف - Tayf',
-    versionLine: 'Version V1.0 • MIVRA Ecosystem',
+    versionLine: `Version ${TAYF_BUILD} • MIVRA Ecosystem`,
     pullToSync: 'Pull to sync locally',
     syncing: 'Refreshing projects...',
     synced: 'Synced locally',

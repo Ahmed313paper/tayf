@@ -18,6 +18,7 @@ import {
   detectOperatingSystem,
   isStandalonePWA,
   TAYF_APK_URL,
+  TAYF_BUILD,
   TAYF_VERSION,
 } from '../utils/platform';
 
@@ -171,12 +172,14 @@ export const DownloadCenterModal: React.FC<DownloadCenterModalProps> = ({
   const highlights =
     lang === 'ar'
       ? [
+          'تحديث V1.2: تحسين بوكس النص والضغط المزدوج للتعديل، تحويل لوحات الألوان إلى نافذة مستقلة، ومنع تحديد نصوص الواجهة.',
           'استوديو تصميم جرافيكي وتعديل صور محلي 100% بنظام الطبقات المتعدد وأوضاع الدمج الاحترافية.',
           'محرك متجهي هجين (Vector) مع استيراد SVG وأداة القلم وتحويل الرسومات الخطية إلى مسارات قابلة للتعديل.',
           'استوديو تيبوغرافي عربي متكامل مع دعم التشكيل واستيراد الخطوط المخصصة ومشاريع الشرائح المتصلة.',
           'تكيّف ذكي مع الهاتف والآيباد والكمبيوتر مع خصوصية كاملة بدون سحابة أو اشتراكات.',
         ]
       : [
+          'V1.2 Update: Auto-fit text bounding box & double-tap to edit, independent saved color palettes modal, and strict non-selectable UI shell.',
           '100% local-first graphic design & photo retouching studio with multi-layer compositing and pro blend modes.',
           'Hybrid vector engine with SVG import, precision Pen tool, Bezier node editing, and offline image-to-vector tracer.',
           'Complete Arabic typography studio with diacritics, custom font import, and multi-artboard carousels.',
@@ -371,7 +374,7 @@ export const DownloadCenterModal: React.FC<DownloadCenterModalProps> = ({
               {lang === 'ar' ? 'ما الجديد في هذا الإصدار' : "What's New in This Release"}
             </h3>
             <span className="text-[10px] font-mono font-bold text-[#E59400] dark:text-[#FFB800]">
-              V1.0 • MIVRA
+              {TAYF_BUILD} • MIVRA
             </span>
           </div>
           <ul className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">

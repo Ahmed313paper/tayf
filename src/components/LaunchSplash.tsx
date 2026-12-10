@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Language } from '../types/tayf';
+import { TAYF_BUILD } from '../utils/platform';
 
 interface LaunchSplashProps {
   lang: Language;
@@ -169,7 +170,7 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ lang, onFinish }) =>
             طَيف — Tayf
           </h1>
           <p className="mt-1 text-xs font-bold tracking-wide text-[#E59400] dark:text-[#FFB800]">
-            {lang === 'ar' ? 'V1.0 • منظومة MIVRA' : 'V1.0 • MIVRA'}
+            {lang === 'ar' ? `${TAYF_BUILD} • منظومة MIVRA` : `${TAYF_BUILD} • MIVRA`}
           </p>
         </div>
       </div>
