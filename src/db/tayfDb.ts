@@ -337,7 +337,7 @@ export async function seedInitialWorkspaceIfEmpty(): Promise<void> {
           },
           {
             id: 'lyr_badge_pill',
-            name: 'وسم منظومة MIVRA',
+            name: 'وسم منظومة MIRVA',
             type: 'text',
             x: 280,
             y: 660,
@@ -466,7 +466,7 @@ export async function seedInitialWorkspaceIfEmpty(): Promise<void> {
     const defaults: SavedPaletteRecord[] = [
       {
         id: 'pal_mivra_solar',
-        name: 'MIVRA Solar Spectrum',
+        name: 'MIRVA Solar Spectrum',
         colors: ['#FFB800', '#E59400', '#09090B', '#F4F4F5', '#FF6B00'],
         createdAt: Date.now(),
       },

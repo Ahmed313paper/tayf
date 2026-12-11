@@ -374,7 +374,7 @@ export const DownloadCenterModal: React.FC<DownloadCenterModalProps> = ({
               {lang === 'ar' ? 'ما الجديد في هذا الإصدار' : "What's New in This Release"}
             </h3>
             <span className="text-[10px] font-mono font-bold text-[#E59400] dark:text-[#FFB800]">
-              {TAYF_BUILD} • MIVRA
+              {TAYF_BUILD} • MIRVA
             </span>
           </div>
           <ul className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">

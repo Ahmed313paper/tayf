@@ -532,7 +532,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       {/* 4. Exact Ahmed's Paper V3.2 Footer Card adapted to Tayf Solar-Gold */}
       <footer
-        data-testid="settings-mivra-footer"
+        data-testid="settings-mirva-footer"
         className="bg-white dark:bg-[#111115] border border-zinc-200 dark:border-white/[0.07] rounded-2xl p-5"
       >
         <div className="flex items-start gap-4">
@@ -551,18 +551,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </h4>
             <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {lang === 'ar'
-                ? 'من تطوير MIVRA (ميرفا) — استوديو تصميم جرافيكي وتعديل صور محلي بالكامل بدون سحابة أو تتبع.'
-                : 'Crafted by MIVRA — A 100% local-first graphic design & photo studio with zero cloud tracking.'}
+                ? 'من تطوير MIRVA (ميرفا) — استوديو تصميم جرافيكي وتعديل صور محلي بالكامل بدون سحابة أو تتبع.'
+                : 'Crafted by MIRVA — A 100% local-first graphic design & photo studio with zero cloud tracking.'}
             </p>
           </div>
         </div>
 
-        {/* Centered Official MIVRA Developer Logo */}
+        {/* Centered Official MIRVA Developer Logo */}
         <div className="mt-5 flex justify-center">
           <div className="rounded-2xl bg-[#09090B] dark:bg-transparent px-4 py-2 dark:p-0">
             <img
-              src="/assets/aistudio/1796298413285.jpg_a67e0780.jpeg"
-              alt="MIVRA — ميرفا"
+              src="/assets/aistudio/1796995633584_287e8cea.jpg"
+              alt="MIRVA — ميرفا"
               draggable={false}
               className="w-28 sm:w-32 h-auto object-contain mx-auto mix-blend-lighten select-none pointer-events-none"
             />

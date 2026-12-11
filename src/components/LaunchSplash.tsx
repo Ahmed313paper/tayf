@@ -132,7 +132,7 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ lang, onFinish }) =>
               />
             </g>
 
-            {/* Phase 3 (850ms - 1250ms): 5 MIVRA Pixel Blocks Pop In */}
+            {/* Phase 3 (850ms - 1250ms): 5 MIRVA Pixel Blocks Pop In */}
             {[
               { x: 32, y: 76, w: 6.5, delay: '850ms' },
               { x: 27, y: 84, w: 5.5, delay: '910ms' },
@@ -170,7 +170,7 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ lang, onFinish }) =>
             طَيف — Tayf
           </h1>
           <p className="mt-1 text-xs font-bold tracking-wide text-[#E59400] dark:text-[#FFB800]">
-            {lang === 'ar' ? `${TAYF_BUILD} • منظومة MIVRA` : `${TAYF_BUILD} • MIVRA`}
+            {lang === 'ar' ? `${TAYF_BUILD} • منظومة MIRVA` : `${TAYF_BUILD} • MIRVA`}
           </p>
         </div>
       </div>

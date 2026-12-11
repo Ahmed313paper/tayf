@@ -45,7 +45,7 @@ html, body {
   overflow-x: hidden;
 }
 
-/* MIVRA Rule 11: Strict non-selectable UI shell */
+/* MIRVA Rule 11: Strict non-selectable UI shell */
 html, body, #root, *, *::before, *::after {
   user-select: none !important;
   -webkit-user-select: none !important;
@@ -114,7 +114,7 @@ html.dark .checkerboard-bg {
   scrollbar-width: none;
 }
 
-/* Range slider styling with MIVRA Solar-Gold 20px thumb and 40px touch hit-area */
+/* Range slider styling with MIRVA Solar-Gold 20px thumb and 40px touch hit-area */
 input[type="range"].tayf-slider {
   -webkit-appearance: none;
   appearance: none;

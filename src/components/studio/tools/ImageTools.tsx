@@ -124,7 +124,7 @@ export const ImageTools: React.FC<ImageToolsProps> = ({
             { id: 'presets', label: t(lang, 'presets'), icon: Sparkles },
             { id: 'crop', label: t(lang, 'crop'), icon: Crop },
             { id: 'erase', label: t(lang, 'erasersAndMask'), icon: Eraser },
-            { id: 'exclusive', label: lang === 'ar' ? 'أدوات MIVRA' : 'MIVRA Exclusives', icon: Palette },
+            { id: 'exclusive', label: lang === 'ar' ? 'أدوات MIRVA' : 'MIRVA Exclusives', icon: Palette },
           ] as const
         ).map((tb) => {
           const Icon = tb.icon;

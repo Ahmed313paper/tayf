@@ -943,7 +943,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         />
       </div>
 
-      {/* MIVRA Two-Tier Solar-Gold Contextual Bottom Dock */}
+      {/* MIRVA Two-Tier Solar-Gold Contextual Bottom Dock */}
       {!cleanPreview && (
         <StudioBottomDock
           ref={dockRef}
